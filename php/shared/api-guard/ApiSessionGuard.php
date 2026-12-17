@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once dirname(__DIR__) . '/auth/PermissionResolver.php';
+
 final class ApiAuthDenied extends RuntimeException
 {
     public function __construct(
@@ -313,51 +315,12 @@ final class ApiSessionGuard
     /**
      * @return list<string>
      */
+    /**
+     * @return list<string>
+     */
     private function loadPermissions(int $groupId, int $empresaId): array
     {
-        $pdo = $this->pdo();
-
-        if ($empresaId === 1) {
-            $sql = $pdo->prepare(
-                'SELECT id_permission_item FROM permission_links WHERE id_permission_group = :group_id'
-            );
-        } else {
-            $sql = $pdo->prepare(
-                'SELECT id_permission_item FROM permission_links
-                 WHERE id_permission_group = :group_id AND empresaID = 1'
-            );
-        }
-
-        $sql->bindValue(':group_id', $groupId, PDO::PARAM_INT);
-        $sql->execute();
-        $ids = [];
-        foreach ($sql->fetchAll(PDO::FETCH_ASSOC) as $item) {
-            $id = $this->safeInt($item['id_permission_item'] ?? null);
-            if ($id !== null) {
-                $ids[] = $id;
-            }
-        }
-
-        if ($ids === []) {
-            return [];
-        }
-
-        $placeholders = implode(',', array_fill(0, count($ids), '?'));
-        $slugSql = $pdo->prepare('SELECT slug FROM permission_itens WHERE id IN (' . $placeholders . ')');
-        foreach ($ids as $index => $id) {
-            $slugSql->bindValue($index + 1, $id, PDO::PARAM_INT);
-        }
-        $slugSql->execute();
-
-        $slugs = [];
-        foreach ($slugSql->fetchAll(PDO::FETCH_ASSOC) as $item) {
-            $slug = trim((string) ($item['slug'] ?? ''));
-            if ($slug !== '') {
-                $slugs[] = $slug;
-            }
-        }
-
-        return $slugs;
+        return PermissionResolver::slugs($this->pdo(), $groupId, $empresaId);
     }
 
     private function enforceCsrf(string $method): void

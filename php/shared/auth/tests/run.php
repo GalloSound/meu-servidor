@@ -34,6 +34,7 @@ final class SharedAuthTest
         $this->testTrustedProxyHonorsNpm();
         $this->testPublicUrlPrefersEnv();
         $this->testProductionDisablesDisplayErrors();
+        $this->testPermissionResolverUsesGroupLinks();
 
         echo $this->passed . ' passed, ' . $this->failed . ' failed' . PHP_EOL;
         foreach ($this->failures as $failure) {
@@ -343,6 +344,38 @@ final class SharedAuthTest
             $_SESSION = array();
             ini_set('session.use_cookies', (string) $prevCookies);
         }
+    }
+
+    private function testPermissionResolverUsesGroupLinks()
+    {
+        $pdo = new PDO('sqlite::memory:');
+        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('CREATE TABLE permission_links (
+            id_permission_group INTEGER,
+            id_permission_item INTEGER,
+            empresaID INTEGER
+        )');
+        $pdo->exec('CREATE TABLE permission_itens (
+            id INTEGER PRIMARY KEY,
+            slug TEXT
+        )');
+        $pdo->exec("INSERT INTO permission_itens (id, slug) VALUES (1, 'sistema_backend'), (2, 'external_access'), (3, 'ver_permissoes')");
+        $pdo->exec('INSERT INTO permission_links (id_permission_group, id_permission_item, empresaID) VALUES
+            (10, 1, 2),
+            (10, 2, 2),
+            (9, 3, 1),
+            (1, 1, 99)');
+
+        $tenant = PermissionResolver::slugs($pdo, 10, 2);
+        $global = PermissionResolver::slugs($pdo, 9, 2);
+        $foreign = PermissionResolver::slugs($pdo, 1, 2);
+        $pilot = PermissionResolver::slugs($pdo, 1, 1);
+        sort($tenant);
+
+        $this->assertTrue($tenant === array('external_access', 'sistema_backend'), 'empresa vê os vínculos do próprio grupo');
+        $this->assertTrue($global === array('ver_permissoes'), 'empresa vê vínculos gravados pela piloto');
+        $this->assertTrue($foreign === array(), 'empresa não vê vínculo de outra empresa');
+        $this->assertTrue($pilot === array('sistema_backend'), 'piloto vê todos os vínculos do grupo');
     }
 
     private function assertTrue($ok, $label)

@@ -8,5 +8,6 @@ require_once __DIR__ . '/SessionIdentity.php';
 require_once __DIR__ . '/TrustedProxy.php';
 require_once __DIR__ . '/PublicUrl.php';
 require_once __DIR__ . '/SharedSession.php';
+require_once __DIR__ . '/PermissionResolver.php';
 
 AuthRuntime::applyErrorDisplay();
